@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Convert the Spamhaus DROP JSON (one object per line) to the old text format."""
+"""Convert the Spamhaus DROP JSON (one object per line) to a plain list UniFi can import."""
 import ipaddress, json, os, urllib.request
-from datetime import datetime, timezone
 
 BASE = "https://www.spamhaus.org/drop/"
 LISTS = {"drop_v4.json": "drop.txt", "drop_v6.json": "dropv6.txt"}
@@ -15,14 +14,8 @@ def convert(raw, source):
         raise ValueError(f"{source}: got {len(nets)} of {meta['records']} records")
     for r in nets:
         ipaddress.ip_network(r["cidr"])  # raises on anything that isn't a network
-    stamp = datetime.fromtimestamp(meta["timestamp"], timezone.utc)
-    out = [f"; Spamhaus DROP List {stamp:%Y/%m/%d} - {meta.get('copyright', '')}",
-           f"; {BASE}{source}",
-           f"; Last-Modified: {stamp:%a, %d %b %Y %H:%M:%S} UTC"]
-    if meta.get("terms"):
-        out.append(f"; Terms: {meta['terms']}")
-    out += [f"{r['cidr']} ; {r.get('sblid', '')}" for r in nets]
-    return "\n".join(out + ["; EOF"]) + "\n"
+    # UniFi format: one CIDR per line, no comments, headers or extra columns
+    return "".join(f"{r['cidr']}\n" for r in nets)
 
 def main():
     results = {}
